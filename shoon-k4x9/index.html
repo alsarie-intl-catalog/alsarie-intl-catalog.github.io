@@ -179,6 +179,24 @@ h2.pt{font-size:19px;color:var(--navy);margin:2px 0 12px}
 
 .tItems{border-collapse:collapse}
 .palace-row{display:flex;gap:8px;align-items:center}.palace-row select{flex:1;min-width:0}.palace-row button{white-space:nowrap}.palace-row button,.palace-row select,#fp{min-height:44px}.palace-tag{display:inline-block;padding:3px 8px;margin:0 0 6px;border-radius:7px;background:#e5f1fb;color:var(--navy);font-size:12px;font-weight:700}
+
+.rw-field{margin:5px 0 7px;display:flex;justify-content:flex-start}
+.rw-field .btn{min-height:34px;color:#213f74}
+.rw-modal .box{max-height:90vh;max-height:90dvh;overflow:auto}
+.rw-modal .row{gap:7px;flex-wrap:wrap}
+.rw-modal p.note{margin:6px 0;line-height:1.55}
+.rw-modal textarea{line-height:1.55;resize:vertical;margin:5px 0;width:100%}
+.rw-label{font-size:12px;font-weight:700;color:#35526c}
+.rw-check,.rw-option{display:flex;align-items:flex-start;gap:8px;cursor:pointer;line-height:1.5}
+.rw-check input,.rw-option input{flex:none;width:auto;margin-top:3px;accent-color:#205442}
+.rw-check{padding:7px 0;color:#35526c;font-size:12px}
+.rw-end{margin-top:8px}
+.rw-scroll{max-height:48vh;max-height:48dvh;overflow:auto;overscroll-behavior:contain}
+.rw-scroll p,.rw-scroll small{margin:3px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.55}
+.rw-orig,.rw-option{padding:9px;margin-bottom:5px;border-radius:9px;border:1px solid #dae4ef}
+.rw-orig{background:#f5f7fb}
+.rw-option:has(input:checked){background:#eef6ee;border-color:#7dae9a}
+.rw-option small{display:block}.rw-modal button:disabled{opacity:.5;cursor:not-allowed}
 </style>
 </head>
 <body>
@@ -689,7 +707,7 @@ function vEdit(id){
   var h='<div class="wrap"><div class="row" style="margin-bottom:6px"><a href="#/quotes" class="btn ghost sm">→ العروض</a><h2 class="pt" style="margin:0;flex:1;text-align:center">عرض <span class="ltr" id="hNo">'+esc(S.no)+'</span></h2><span id="hBadge">'+badge(S)+'</span></div>'+
   '<div class="tabs"><button data-t="edit" class="on">تحرير</button><button data-t="prev">معاينة PDF</button></div>'+
   '<div id="tEdit">'+
-  '<div class="lg-tools"><button type="button" class="btn ghost sm" id="bLang">تصحيح لغوي</button><span class="note">راجع التصحيح اللغوي وتحسين الصياغة قبل الحفظ.</span></div>'+
+  '<div class="lg-tools"><button type="button" class="btn ghost sm" id="bLang">تصحيح لغوي</button><span class="note">راجع التصحيح اللغوي وتحسين الصياغة قبل الحفظ.</span><button type="button" class="btn ghost sm" id="bRwPaste">فتح نتيجة إعادة الصياغة</button></div>'+
   '<div class="card"><h3>بيانات العرض</h3><div class="grid">'+
   '<div class="fld"><label>التاريخ</label><input type="date" id="fDate" value="'+S.date+'"></div>'+
   '<div class="fld" id="wNo"><label>رقم العرض</label><input id="fNo" inputmode="numeric" value="'+esc(S.no)+'"></div>'+
@@ -704,7 +722,7 @@ function vEdit(id){
   '<div class="fld" style="margin-top:10px"><label>العميل المحفوظ</label><select id="fCli">'+cl+'</select></div>'+
   '<div class="fld" style="margin-top:10px"><label>الجهة (تظهر بعد: السادة /)</label><input id="fTo" value="'+esc(S.to)+'"></div>'+
   '<div class="row" style="margin-top:6px"><button class="btn ghost xs" id="bSaveCli">حفظ هذه الجهة في العملاء</button></div></div>'+
-  '<div class="card"><h3>نص المخاطبة</h3><div class="fld"><textarea class="ac" id="fIntro" rows="5">'+esc(S.intro)+'</textarea></div></div>'+
+  '<div class="card"><h3>نص المخاطبة</h3><div class="fld"><textarea class="ac" id="fIntro" rows="5">'+esc(S.intro)+'</textarea></div><div class="rw-field"><button type="button" class="btn ghost xs" id="rwIntro">إعادة صياغة احترافية</button></div></div>'+
   '<div class="card"><h3>البنود <span class="sp"></span><button class="btn ghost xs" id="bCat">+ من الأصناف المحفوظة</button></h3><div id="items"></div><div class="row"><button class="btn ghost" id="bAdd">+ إضافة بند</button></div></div>'+
   '<div class="card"><h3>الخصم والإجماليات</h3><div class="g2"><div class="fld"><label>نوع الخصم</label><select id="fDt"><option value="amt"'+(S.discType==="amt"?' selected':'')+'>مبلغ ثابت (ر.س)</option><option value="pct"'+(S.discType==="pct"?' selected':'')+'>نسبة مئوية (%)</option></select></div><div class="fld"><label>قيمة الخصم</label><input id="fDv" type="number" min="0" step="0.01" inputmode="decimal" value="'+(+S.discVal||0)+'"></div></div>'+
   '<div class="sumbox" id="sumBox" style="margin-top:10px"></div><div class="note">الضريبة تُحسب على المبلغ بعد الخصم، ونسبتها الافتراضية من الإعدادات.</div></div>'+
@@ -750,6 +768,7 @@ function vEdit(id){
   $("bAdd").onclick=function(){S.items.push({d:"",u:"م²",q:0,p:0});drawItems();sync();var t=$("items").querySelectorAll("textarea");t[t.length-1].focus()};
   $("bCat").onclick=pickCatalog;
   $("bLang").onclick=function(){window.__quoteLanguage(id)};
+  $("bRwPaste").onclick=rwPaste;rwButton("intro",null,$("rwIntro"));
   $("bTadd").onclick=function(){S.terms.push("");drawTerms();sync()};
   $("bPdf").onclick=function(){doPdf(S,this)};$("bWa").onclick=function(){doWa(S,this)};
   $("bPrint").onclick=async function(){var r=$("printRoot");r.innerHTML=buildPages(S).join("");await document.fonts.ready;setTimeout(function(){window.print();setTimeout(function(){r.innerHTML=""},500)},150)};
@@ -768,9 +787,9 @@ function drawItems(){
     var u=UNITS.indexOf(it.u)<0?UNITS.concat([it.u]):UNITS;
     var el=document.createElement("div");el.className="ic";
     el.innerHTML='<div class="ich"><b>بند '+(i+1)+'</b><span class="itot"></span><button class="btn ghost xs" data-a="up" title="أعلى">↑</button><button class="btn ghost xs" data-a="dn" title="أسفل">↓</button><button class="btn ghost xs" data-a="cp">نسخ</button><button class="btn ghost xs" data-a="rm" style="color:var(--red);border-color:var(--red)">حذف</button></div>'+
-    '<textarea class="ac" data-k="d" rows="2" placeholder="وصف البند">'+esc(it.d)+'</textarea>'+
+    '<textarea class="ac" data-k="d" rows="2" placeholder="وصف البند">'+esc(it.d)+'</textarea><div class="rw-field"><button type="button" class="btn ghost xs" data-rwf="d">إعادة صياغة احترافية</button></div>'+
     '<div class="g3"><div><span class="lab">الوحدة</span><select data-k="u">'+u.map(function(x){return '<option'+(x===it.u?' selected':'')+'>'+esc(x)+'</option>'}).join("")+'</select></div><div><span class="lab">الكمية</span><input data-k="q" type="number" min="0" step="0.01" inputmode="decimal" value="'+(it.q||"")+'"></div><div><span class="lab">سعر الوحدة (ر.س)</span><input data-k="p" type="number" min="0" step="0.01" inputmode="decimal" value="'+(it.p||"")+'"></div></div>'+
-    '<input data-k="n" placeholder="ملاحظة خاصة بالبند (اختياري، تظهر تحت الوصف)" value="'+esc(it.n||"")+'">'+
+    '<input data-k="n" placeholder="ملاحظة خاصة بالبند (اختياري، تظهر تحت الوصف)" value="'+esc(it.n||"")+'"><div class="rw-field"><button type="button" class="btn ghost xs" data-rwf="n">إعادة صياغة احترافية</button></div>'+
     '<div style="margin-top:6px"><button class="btn ghost xs" data-a="sv">حفظ في الأصناف</button></div>';
     [].forEach.call(el.querySelectorAll("[data-k]"),function(f){f.oninput=function(){var k=f.dataset.k;S.items[i][k]=(k==="q"||k==="p")?(+f.value||0):f.value;if(f.tagName==="TEXTAREA")grow(f);sync()}});
     [].forEach.call(el.querySelectorAll("[data-a]"),function(b){b.onclick=function(){var a=b.dataset.a;
@@ -781,6 +800,7 @@ function drawItems(){
       else if(a==="sv"){if(!(it.d||"").trim()){toast("اكتب وصف البند أولًا",{err:1});return}
         var ex=cat.filter(function(x){return x.d===it.d&&x.u===it.u})[0];if(ex){ex.p=it.p||ex.p;toast("الصنف محفوظ مسبقًا (تم تحديث السعر)")}else{cat.push({id:uid("i"),d:it.d,u:it.u,p:it.p||0});toast("تم حفظ البند في الأصناف")}touch();return}
       drawItems();sync()}});
+    el.querySelectorAll("[data-rwf]").forEach(function(b){rwButton(b.dataset.rwf,i,b)});
     box.appendChild(el)});
   [].forEach.call(box.querySelectorAll("textarea"),grow);updSums()}
 function drawTerms(){
@@ -790,6 +810,7 @@ function drawTerms(){
     el.innerHTML='<label>شرط '+(i+1)+'</label><div class="row" style="flex-wrap:nowrap"><textarea class="ac" rows="2" style="flex:1">'+esc(t)+'</textarea><button class="btn ghost xs" style="color:var(--red);border-color:var(--red)">×</button></div>';
     var ta=el.querySelector("textarea");ta.oninput=function(){S.terms[i]=ta.value;grow(ta);sync()};
     el.querySelector("button").onclick=function(){S.terms.splice(i,1);drawTerms();sync()};
+    var extra=document.createElement('div');extra.className='rw-field';extra.innerHTML='<button type="button" class="btn ghost xs" data-rwf="t">إعادة صياغة احترافية</button>';el.appendChild(extra);rwButton('t',i,extra.firstElementChild);
     box.appendChild(el);grow(ta)})}
 function pickCatalog(){
   var m=modal('<h3 style="color:var(--navy);margin-bottom:8px">الأصناف المحفوظة</h3><input class="inp" id="cq" placeholder="بحث في الأصناف"><div id="cl"></div>');
@@ -1072,6 +1093,143 @@ function vSalamReview(){
   };
 }
 
+/* User-mediated Shoon rewrite. No network calls; only selected, masked text leaves by manual copy. */
+var RW_KEY='shoonRewritePendingV1',RW_MAX=1800,RW_AGE=3*864e5;
+var RW_SLOT=/\[\[P[1-9]\d*\]\]/g;
+var RW_CTL=/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u061c\u200b-\u200f\u202a-\u202e\u2066-\u2069]/u;
+var RW_ANCHOR=/[\p{Script=Latin}\p{N}][\p{L}\p{M}\p{N}]*(?:[.,٫٬،/_+×:\-][\p{L}\p{M}\p{N}]+)*|\{[a-z][a-z0-9_]*\}|\p{Sc}|[%٪‰°×÷=≤≥−]|(?:ر\.س|SAR|ريال(?:ات)?|متر(?:ان|ين|ًا|اً|ا)?|أمتار|كيلوغرام|كجم|ملم|سم|كغ|دولار|جنيه|درهم)(?![\p{L}\p{M}])/gu;
+var RW_AR_NUM=/(^|[^\p{L}\p{M}])((?:و)?(?:صفر|واحد|واحدة|اثنان|اثنين|اثنتان|اثنتين|إثنان|اثنا|اثني|ثلاثة?|أربعة?|اربعة?|خمسة?|ستة?|سبعة?|ثمانية?|تسعة?|عشرة?|عشرون|عشرين|ثلاثون|ثلاثين|أربعون|أربعين|خمسون|خمسين|ستون|ستين|سبعون|سبعين|ثمانون|ثمانين|تسعون|تسعين|مائة|مئة|مائتان|مئتان|مائتين|مئتين|ألف|الف|ألفان|ألفين|آلاف|مليون|ملايين|نصف|ربع|ثلث|أول|أولى|ثاني|ثانية|ثالث|ثالثة))(?![\p{L}\p{M}])/gu;
+var RW_AUNIT=/(^|[^\p{L}\p{M}])((?:يوم(?:يْن|ين|ان|ًا|اً|ا)?|أيام|شهر(?:ين|ان)?|أشهر|شهور|عام(?:ين|ان)?|أعوام|سنة|سنوات|ساعتان|ساعتين|ساعة|ساعات|قطعة|قطع|مربع|طولي))(?![\p{L}\p{M}])/gu;
+var RW_MARK=/\[\[|\]\]/;
+function rwMatches(s){
+  var out=[];
+  for(var m of s.matchAll(RW_ANCHOR)){
+    var a=m.index,b=a+m[0].length;
+    var left=s.slice(0,a).match(/[\p{L}\p{M}\p{N}]+(?:[._+×\/\-])?$/u);
+    var right=s.slice(b).match(/^[\p{L}\p{M}\p{N}]+/u);
+    if(left)a-=left[0].length;else if(a>0&&/[+\-−]/.test(s[a-1]))a--;
+    if(right)b+=right[0].length;
+    out.push([a,b]);
+  }
+  for(var re of [RW_AR_NUM,RW_AUNIT])for(var n of s.matchAll(re)){var start=n.index+n[1].length;out.push([start,start+n[2].length])}
+  return out;
+}
+function rwMask(s,known,manual){
+  var ranges=rwMatches(s).concat(manual);
+  for(var name of known){if(!name)continue;var i=0;while((i=s.indexOf(name,i))!==-1){ranges.push([i,i+name.length]);i+=name.length}}
+  ranges.sort(function(a,b){return a[0]-b[0]||b[1]-a[1]});
+  var folded=[];for(var j of ranges){var last=folded[folded.length-1];if(last&&j[0]<=last[1])last[1]=Math.max(last[1],j[1]);else folded.push(j.slice())}
+  var at=0,values=[],parts=[];for(var r of folded){parts.push(s.slice(at,r[0]));values.push(s.slice(r[0],r[1]));parts.push('[[P'+values.length+']]');at=r[1]}
+  parts.push(s.slice(at));return {values:values,masked:parts.join('')};
+}
+function rwLinkedDuration(v){return /^(يتم التوريد والتركيب خلال\s+)(?:\{days\}|\{dlv\}|[0-9\u0660-\u0669]+)/.test(v)}
+function rwField(id,k,i){
+  if(!Object.prototype.hasOwnProperty.call(quotes,id))return null;
+  var q=quotes[id],d=q.data,o,n,l;
+  if(k==='intro'){o=d;n='intro';l='نص المخاطبة'}
+  else if((k==='d'||k==='n')&&Number.isInteger(i)&&d.items&&d.items[i]){o=d.items[i];n=k;l=(k==='d'?'وصف البند ':'ملاحظة البند ')+(i+1)}
+  else if(k==='t'&&Number.isInteger(i)&&d.terms&&i>=0&&i<d.terms.length){o=d.terms;n=i;l='الشرط '+(i+1)}
+  else return null;
+  var v=String(o[n]||'');
+  // Do not detach linked delivery clauses from the existing duration control.
+  if(k==='t'&&rwLinkedDuration(v))return null;
+  return {q:q,d:d,o:o,n:n,label:l,value:v,base:JSON.stringify(k==='intro'?d.intro:k==='t'?d.terms:d.items)};
+}
+function rwGet(){var x=lsGet(RW_KEY,{});return x&&typeof x==='object'&&!Array.isArray(x)?x:{}}
+function rwStore(obj){try{localStorage.setItem(RW_KEY,JSON.stringify(obj));return true}catch(e){return false}}
+function rwModal(title,body){
+  document.querySelectorAll('.rw-modal').forEach(function(x){x.remove()});
+  var m=modal('<h3 id="rwTitle">'+title+'</h3>'+body);m.classList.add('rw-modal');m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.setAttribute('aria-labelledby','rwTitle');
+  m.onclick=function(e){if(e.target===m||e.target.closest('[data-rw-close]'))m.remove()};
+  m.onkeydown=function(e){if(e.key==='Escape')m.remove()};return m;
+}
+function rwPrepare(id,k,i){
+  var f=rwField(id,k,i);if(!f){toast('مدة التوريد المرتبطة بالعرض تُعدّل من خانة المدة، وليس بإعادة الصياغة.',{err:1});return}
+  var source=f.value;if(!source.trim()||source.length>RW_MAX||RW_MARK.test(source)||RW_CTL.test(source)){toast('اكتب نصًا لهذا الحقل، حتى ١٨٠٠ حرف، بدون رموز الحجز.',{err:1});return}
+  var d=f.d,client=(Array.isArray(clients)?clients:[]).find(function(c){return c&&c.id===d.clientId});
+  var known=[d.to,d.reqName,d.palace,client&&client.name,client&&client.contact].map(function(v){return String(v||'').trim()}).filter(function(v){return v.length>1});
+  var chosen=[],m=rwModal('إعادة صياغة احترافية','<p class="note">'+esc(f.label)+' فقط. لا يرسل التطبيق شيئًا تلقائيًا. ظلّل في النص أي اسم أو مواصفة أو كود يجب ألا يتغير ثم اضغط «تثبيت المحدد».</p><textarea id="rwOriginal" class="inp" dir="auto" readonly rows="4" aria-label="النص الأصلي"></textarea><div class="row"><button type="button" class="btn ghost sm" id="rwLock">تثبيت المحدد</button><button type="button" class="btn ghost sm" id="rwReset">إزالة التثبيت اليدوي</button></div><p class="note" id="rwLocks"></p><label class="rw-label" for="rwSnippet">هذا النص فقط سيُنسخ للمحادثة الخاصة</label><textarea id="rwSnippet" class="inp" dir="auto" rows="4" readonly></textarea><label class="rw-check"><input type="checkbox" id="rwConfirmed"> راجعت النص وثبّتُّ أي اسم أو مواصفة أو كود لم يثبته التطبيق</label><div class="row rw-end"><button type="button" class="btn" id="rwCopy" disabled>نسخ طلب إعادة الصياغة</button><button type="button" class="btn ghost" data-rw-close>إغلاق</button></div><p id="rwCopyNote" class="note" role="status"></p>');
+  var orig=$('rwOriginal'),preview=$('rwSnippet'),ack=$('rwConfirmed'),copy=$('rwCopy'),st=$('rwCopyNote'),selected=null, masked;
+  orig.value=source;
+  function capture(){if(orig.selectionStart<orig.selectionEnd)selected=[orig.selectionStart,orig.selectionEnd]}
+  orig.addEventListener('select',capture);orig.addEventListener('pointerup',capture);orig.addEventListener('keyup',capture);
+  function update(){masked=rwMask(source,known,chosen);preview.value=masked.masked;$('rwLocks').textContent=masked.values.length?'العبارات المثبّتة (لا تُرسل): '+masked.values.join(' · '):'لا توجد عبارات مثبّتة تلقائيًا.';ack.checked=false;copy.disabled=true}
+  update();
+  $('rwLock').onclick=function(){capture();if(!selected){st.textContent='ظلّل جزءًا من النص الأصلي أولًا.';return}chosen.push(selected);selected=null;orig.setSelectionRange(0,0);update();st.textContent='تم تثبيت العبارة.'};
+  $('rwReset').onclick=function(){chosen=[];selected=null;orig.setSelectionRange(0,0);update();st.textContent='أزيل التثبيت اليدوي.'};
+  ack.onchange=function(){copy.disabled=!ack.checked};
+  copy.onclick=async function(){
+    if(!ack.checked)return;
+    var now=rwField(id,k,i);if(!now||now.value!==source||now.base!==f.base){st.textContent='تغير الحقل. أغلق المراجعة وابدأ طلبًا جديدًا.';return}
+    if(masked.values.length>60||!masked.masked.replace(RW_SLOT,'').match(/\p{L}/u)){st.textContent='اختر نصًا أقصر فيه عبارات قابلة لإعادة الصياغة.';return}
+    if(dirty)flush();
+    if(!saveState.ok){st.textContent='تعذر حفظ العرض على هذا الجهاز. لم يُنسخ الطلب.';return}
+    var idReq=Array.from(crypto.getRandomValues(new Uint8Array(12)),function(x){return x.toString(16).padStart(2,'0')}).join('');
+    var all=rwGet(),fresh={};Object.keys(all).filter(function(x){return /^[a-f0-9]{24}$/.test(x)&&all[x]&&Date.now()-all[x].at<RW_AGE}).sort(function(a,b){return all[b].at-all[a].at}).slice(0,5).forEach(function(x){fresh[x]=all[x]});
+    fresh[idReq]={at:Date.now(),q:id,k:k,i:i,base:f.base,source:source,masked:masked.masked,values:masked.values};
+    if(!rwStore(fresh)){st.textContent='تعذر تجهيز الطلب على هذا الجهاز. لم يُنسخ.';return}
+    preview.value='طلب إعادة صياغة من الشؤون | SHOON-RW1 '+idReq+'\n'+masked.masked;
+    copy.disabled=true;ack.disabled=true;$('rwLock').disabled=true;$('rwReset').disabled=true;
+    try{await navigator.clipboard.writeText(preview.value);st.textContent='تم النسخ. افتح محادثتك الخاصة مع Instinct والصق الطلب وأرسله بنفسك.'}
+    catch(e){preview.focus();preview.select();st.textContent='لم يتم النسخ تلقائيًا. انسخ الطلب من المربع وأرسله بنفسك في محادثتك الخاصة مع Instinct.'}
+  };
+}
+function rwEncodeable(s){return typeof s==='string'&&s.length<=RW_MAX*2&&!RW_CTL.test(s)}
+function rwDecode(input){
+  var p=String(input||'').trim().split(/#rw=/).pop().replace(/^SHOON-RW1:/,'').trim();
+  if(p.length>45000||!p||!/^[A-Za-z0-9_-]+$/.test(p))throw Error();
+  var b=atob(p.replace(/-/g,'+').replace(/_/g,'/'));
+  var packet=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(b,function(c){return c.charCodeAt(0)})));
+  if(!packet||packet.v!==1||typeof packet.id!=='string'||!/^([a-f0-9]{24})$/.test(packet.id)||!Array.isArray(packet.options)||packet.options.length!==3||!packet.options.every(rwEncodeable))throw Error();
+  return packet;
+}
+function rwSignature(v){return v.normalize('NFKC').replace(/[\u0640\u064b-\u065f]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()}
+function rwOptions(req,items){
+  var wanted=req.values.map(function(_,i){return '[[P'+(i+1)+']]'}).join('|'), distinct=new Set(), original=rwSignature(req.masked);
+  function edges(v){return Array.from(v.matchAll(RW_SLOT),function(m){var l=v[m.index-1]||'',r=v[m.index+m[0].length]||'';return (/[\p{L}\p{N}\p{M}+−\/\-]/u.test(l)?l:'')+'|'+(/[\p{L}\p{N}\p{M}+−\/\-]/u.test(r)?r:'')}).join(';')}
+  var sourceEdges=edges(req.masked);
+  return items.map(function(v){
+    var s=v.trim(),seq=(s.match(RW_SLOT)||[]).join('|'), rest=s.replace(RW_SLOT,'');
+    if(!s||seq!==wanted||edges(s)!==sourceEdges||RW_MARK.test(rest)||rwMatches(rest).length)throw Error();
+    var sig=rwSignature(s);
+    if(!sig||sig===original||distinct.has(sig))throw Error();distinct.add(sig);
+    return s.replace(RW_SLOT,function(tok){return req.values[Number(tok.slice(3,-2))-1]});
+  });
+}
+function rwPaste(){
+  var m=rwModal('فتح بدائل إعادة الصياغة','<p class="note">الصق رمز النتيجة أو رابط المراجعة المستلم في محادثتك الخاصة. فتح النتيجة لا يعدّل العرض.</p><textarea class="inp" dir="ltr" rows="4" id="rwPasteBox" aria-label="رمز نتيجة إعادة الصياغة"></textarea><div class="row rw-end"><button class="btn" id="rwOpen">عرض البدائل</button><button class="btn ghost" data-rw-close>إلغاء</button></div>');
+  $('rwOpen').onclick=function(){var value=$('rwPasteBox').value;if(rwReview(value))return;};
+}
+function rwReview(value){
+  var packet,opts;try{packet=rwDecode(value)}catch(e){toast('رمز النتيجة غير صالح أو ناقص.',{err:1});return false}
+  var all=rwGet(),r=all[packet.id];if(!r||Date.now()-r.at>RW_AGE){toast('لم أجد طلبًا صالحًا. افتح النتيجة من نفس الجهاز وملف Chrome الذي أنشأت منه الطلب.',{err:1,ms:6500});return false}
+  var f=rwField(r.q,r.k,r.i);if(!f||f.value!==r.source||f.base!==r.base){toast('النص أو ترتيب البنود تغيّر. أنشئ طلبًا جديدًا؛ لم نعدّل العرض.',{err:1,ms:5500});return false}
+  try{opts=rwOptions(r,packet.options)}catch(e){toast('لم تُفتح البدائل: يجب أن تكون ٣ صياغات مختلفة وتحافظ على كل العبارات والأرقام المثبّتة.',{err:1,ms:6000});return false}
+  if(curId!==r.q||!$('bLang')){history.replaceState(null,'','#/q/'+r.q);route();f=rwField(r.q,r.k,r.i)}
+  if(!f||f.base!==r.base||f.value!==r.source){toast('النص الأصلي تغيّر. لم نعدّل العرض.',{err:1});return false}
+  var m=rwModal('اختر صياغة للعرض','<p class="note">'+esc(f.label)+' · راجع المعنى والمواصفات والشروط قبل التطبيق. لا يُحفظ أي بديل بمجرد اختياره.</p><div class="rw-scroll"><div class="rw-orig"><b>النص الأصلي</b><p dir="auto">'+esc(r.source)+'</p></div>'+opts.map(function(o,i){return '<label class="rw-option"><input type="radio" name="shoon-rw-option" value="'+i+'"><span><b>الصياغة '+['١','٢','٣'][i]+'</b><small dir="auto">'+esc(o)+'</small></span></label>'}).join('')+'</div><div class="row rw-end"><button class="btn" id="rwApply" disabled>تطبيق الصياغة المختارة</button><button class="btn ghost" data-rw-close>إلغاء</button></div>');
+  var apply=$('rwApply');m.querySelectorAll('input[type=radio]').forEach(function(b){b.onchange=function(){apply.disabled=false}});
+  function storeField(target,v){
+    if(JSON.stringify(lsGet(K.LIST,{}))!==JSON.stringify(quotes))return false;
+    var previous=target.o[target.n],updated=target.d.updatedAt,saved=target.q.savedAt;
+    target.o[target.n]=v;target.d.updatedAt=new Date().toISOString();target.q.savedAt=Date.now();
+    if(!lsSet(K.LIST,quotes)){target.o[target.n]=previous;if(updated===undefined)delete target.d.updatedAt;else target.d.updatedAt=updated;target.q.savedAt=saved;return false}
+    saveState.ok=true;var n=new Date();saveState.at=pad(n.getHours())+':'+pad(n.getMinutes());updSave();return true;
+  }
+  function refresh(){if(curId!==r.q||!$('bLang'))return;var intro=$('fIntro');if(r.k==='intro'&&intro){intro.value=f.d.intro;grow(intro)}else if(r.k==='t')drawTerms();else drawItems();if(edTab==='prev')drawPrev()}
+  apply.onclick=function(){
+    var selected=m.querySelector('input[name="shoon-rw-option"]:checked'),current=rwField(r.q,r.k,r.i),pending=rwGet();if(!selected)return;
+    if(!pending[packet.id]||!current||current.value!==r.source||current.base!==r.base){m.remove();toast('العرض تغيّر أو تم استخدام هذا الطلب. لم نعدّل النص.',{err:1,ms:5500});return}
+    var next=opts[Number(selected.value)];
+    if(r.k==='t'&&rwLinkedDuration(next)){toast('هذه الصياغة تربط الشرط بخانة مدة التوريد. اختر بديلًا آخر.',{err:1,ms:6000});return}
+    if(!storeField(current,next)){m.remove();toast('تعذر الحفظ أو تغيّر العرض في تبويب آخر. أعد فتح التطبيق وحاول مرة أخرى.',{err:1,ms:6000});return}
+    delete pending[packet.id];rwStore(pending);var after=rwField(r.q,r.k,r.i).base;
+    refresh();m.remove();toast('تم تطبيق الصياغة',{ms:18000,undo:function(){var t=rwField(r.q,r.k,r.i);if(t&&t.base===after&&t.value===next&&storeField(t,r.source)){refresh();toast('عاد النص الأصلي')}else toast('لم نتراجع؛ الحقل أو بيانات العرض تغيّرت.',{err:1})}});
+  };
+  return true;
+}
+function rwButton(k,i,b){b.onclick=function(){rwPrepare(curId,k,i)}}
+
 /* ---------- router ---------- */
 function route(){
   var h=location.hash||"#/";
@@ -1082,6 +1240,7 @@ function route(){
   if(h.indexOf("#fixc=")===0){fixcHash();h="#/quotes"}
   if(h.indexOf("#imp=")===0){importHash();h="#/"}
   if(h.indexOf("#qimp=")===0){qimpHash(h);h="#/"}
+  if(h.indexOf("#rw=")===0){history.replaceState(null,'',location.pathname+location.search+'#/quotes');vQuotes();updSave();rwReview(h);return}
   var m=h.match(/^#\/q\/(.+)$/);
   window.scrollTo(0,0);
   if(m)vEdit(m[1]);
