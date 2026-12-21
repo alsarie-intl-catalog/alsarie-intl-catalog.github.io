@@ -211,6 +211,13 @@ h2.pt{font-size:19px;color:var(--navy);margin:2px 0 12px}
 </div></div>
 <script>
 (function(){
+window.__shoonResetWorker=async function(){try{
+  if(!("serviceWorker" in navigator))return;
+  var scope=new URL("./",location.href).href;
+  var all=await navigator.serviceWorker.getRegistrations(), own=all.filter(function(r){return r.scope===scope});
+  await Promise.all(own.map(function(r){return r.unregister()}));
+  if(window.caches){var keys=await caches.keys();await Promise.all(keys.filter(function(k){return k.indexOf("shoon-")===0}).map(function(k){return caches.delete(k)}));}
+}catch(_){} };
 var shown=false;
 function show(msg){if(window.__ready||shown)return;shown=true;var b=document.getElementById("bootfail");if(b)b.style.display="block";var e=document.getElementById("bfE");if(e&&msg)e.textContent=String(msg).slice(0,300)}
 window.__bootShow=show;
@@ -218,8 +225,8 @@ window.addEventListener("error",function(e){if(!window.__ready)show(e&&e.message
 window.addEventListener("unhandledrejection",function(e){if(!window.__ready)show(e&&e.reason&&e.reason.message)});
 setTimeout(function(){if(!window.__ready){show("timeout");
   try{if(!sessionStorage.getItem("shoonAutoRec")){sessionStorage.setItem("shoonAutoRec","1");
-    (async function(){try{var r=await navigator.serviceWorker.getRegistrations();for(var i=0;i<r.length;i++)await r[i].unregister();var k=await caches.keys();for(var j=0;j<k.length;j++)await caches.delete(k[j])}catch(x){}location.reload()})()}}catch(x){}}},3500);
-document.getElementById("bfR").onclick=async function(){try{var r=await navigator.serviceWorker.getRegistrations();for(var i=0;i<r.length;i++)await r[i].unregister();var k=await caches.keys();for(var j=0;j<k.length;j++)await caches.delete(k[j])}catch(x){}location.reload()};
+    (async function(){await window.__shoonResetWorker();location.reload()})()}}catch(x){}}},3500);
+document.getElementById("bfR").onclick=async function(){await window.__shoonResetWorker();location.reload()};
 document.getElementById("bfS").onclick=function(){
   var M=document.getElementById("bfM");
   try{var cur={};try{cur=JSON.parse(localStorage.getItem("shoonQuotesV1")||"{}")||{}}catch(x){cur={}}
@@ -1267,7 +1274,7 @@ if(!window.__bootDone){window.__bootDone=1;try{route()}catch(e){var v=document.g
 window.__ready=true;try{sessionStorage.removeItem("shoonAutoRec")}catch(e){}try{localStorage.setItem("shoonBootMs",String(Math.round(performance.now())))}catch(e){}var bf=document.getElementById("bootfail");if(bf)bf.style.display="none";
 setTimeout(function(){try{snapshot(false)}catch(e){}runMigrations()},600);
 setTimeout(function(){loadLibs().catch(function(){})},4000);
-if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){try{r.unregister()}catch(e){}});if(rs.length&&window.caches)caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k)})})}).catch(function(){})})}
+window.addEventListener("load",window.__shoonResetWorker);
 
 /* local Arabic auto-correct (rule-based, runs in browser only) */
 (function(){
