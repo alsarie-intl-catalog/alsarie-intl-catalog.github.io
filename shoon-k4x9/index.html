@@ -105,6 +105,16 @@ h2.pt{font-size:19px;color:var(--navy);margin:2px 0 12px}
 .pick small{display:block;color:var(--mut);font-size:12px}
 .toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:#205442;color:#fff;padding:10px 18px;border-radius:12px;font-size:14px;z-index:200;box-shadow:0 2px 12px #0005;max-width:92%;text-align:center;display:flex;gap:12px;align-items:center}
 .toast.err{background:var(--red)}
+.lg-tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-bottom:10px}
+.lg-tools .note{margin:0}
+.lg-rows{max-height:49vh;overflow:auto;margin:10px 0;padding:0;list-style:none}
+.lg-rows li{padding:9px 4px;border-bottom:1px solid #dce4ed}
+.lg-rows label{display:flex;align-items:flex-start;gap:7px;cursor:pointer}
+.lg-rows label>input{width:auto;flex:none;margin:4px 0;accent-color:#205442}
+.lg-rows label>span{min-width:0}
+.lg-rows small{display:block;color:#53677c;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45;margin:3px 0}
+.lg-rows mark{background:#eef6ee;color:#205442;padding:0 2px}
+.lg-rows del{background:#fff0ec;color:#814034;padding:0 2px}
 .toast button{background:#fff;color:#205442;border:0;border-radius:8px;padding:3px 10px;font-size:13px}
 .warn{background:#FFF6E0;border:1px solid #E8C96B;color:#7a5a00;border-radius:10px;padding:8px 11px;font-size:13px;margin-bottom:8px}
 .note{font-size:12px;color:var(--mut);line-height:1.7;margin-top:6px}
@@ -487,7 +497,7 @@ function toast(msg,opt){
   opt=opt||{};var t=document.createElement("div");t.className="toast"+(opt.err?" err":"");
   var s=document.createElement("span");s.textContent=msg;t.appendChild(s);
   if(opt.undo){var b=document.createElement("button");b.textContent="تراجع";b.onclick=function(){opt.undo();t.remove()};t.appendChild(b)}
-  document.body.appendChild(t);setTimeout(function(){t.remove()},opt.ms||(opt.undo?8000:2600))}
+  t.setAttribute("role","status");document.body.appendChild(t);setTimeout(function(){t.remove()},opt.ms||(opt.undo?8000:2600))}
 function modal(html){
   var m=document.createElement("div");m.className="modal";m.innerHTML="<div class='box'>"+html+"</div>";
   m.onclick=function(e){if(e.target===m)m.remove()};document.body.appendChild(m);return m}
@@ -676,6 +686,7 @@ function vEdit(id){
   var h='<div class="wrap"><div class="row" style="margin-bottom:6px"><a href="#/quotes" class="btn ghost sm">→ العروض</a><h2 class="pt" style="margin:0;flex:1;text-align:center">عرض <span class="ltr" id="hNo">'+esc(S.no)+'</span></h2><span id="hBadge">'+badge(S)+'</span></div>'+
   '<div class="tabs"><button data-t="edit" class="on">تحرير</button><button data-t="prev">معاينة PDF</button></div>'+
   '<div id="tEdit">'+
+  '<div class="lg-tools"><button type="button" class="btn ghost sm" id="bLang">تصحيح لغوي</button><span class="note">راجع تصحيحات نص هذا العرض قبل حفظها.</span></div>'+
   '<div class="card"><h3>بيانات العرض</h3><div class="grid">'+
   '<div class="fld"><label>التاريخ</label><input type="date" id="fDate" value="'+S.date+'"></div>'+
   '<div class="fld" id="wNo"><label>رقم العرض</label><input id="fNo" inputmode="numeric" value="'+esc(S.no)+'"></div>'+
@@ -735,6 +746,7 @@ function vEdit(id){
   drawItems();drawTerms();drawStatus();updSums();
   $("bAdd").onclick=function(){S.items.push({d:"",u:"م²",q:0,p:0});drawItems();sync();var t=$("items").querySelectorAll("textarea");t[t.length-1].focus()};
   $("bCat").onclick=pickCatalog;
+  $("bLang").onclick=function(){window.__quoteLanguage(id)};
   $("bTadd").onclick=function(){S.terms.push("");drawTerms();sync()};
   $("bPdf").onclick=function(){doPdf(S,this)};$("bWa").onclick=function(){doWa(S,this)};
   $("bPrint").onclick=async function(){var r=$("printRoot");r.innerHTML=buildPages(S).join("");await document.fonts.ready;setTimeout(function(){window.print();setTimeout(function(){r.innerHTML=""},500)},150)};
@@ -1094,7 +1106,6 @@ window.__ready=true;try{sessionStorage.removeItem("shoonAutoRec")}catch(e){}try{
 setTimeout(function(){try{snapshot(false)}catch(e){}runMigrations()},600);
 setTimeout(function(){loadLibs().catch(function(){})},4000);
 if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){try{r.unregister()}catch(e){}});if(rs.length&&window.caches)caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k)})})}).catch(function(){})})}
-})();
 
 /* local Arabic auto-correct (rule-based, runs in browser only) */
 (function(){
@@ -1130,10 +1141,10 @@ function target(el){
   return !!(el.classList&&el.classList.contains("ac"));
 }
 function clearNote(el){var n=el.__note;if(n&&n.parentNode)n.parentNode.removeChild(n);el.__note=null}
-document.addEventListener("input",function(e){if(target(e.target)&&!e.__fx){clearNote(e.target);e.target.__skip=null}},true);
+document.addEventListener("input",function(e){if(target(e.target)&&!e.__fx){clearNote(e.target);e.target.__skip=null;e.target.__fxDirty=true}},true);
 document.addEventListener("focusout",function(e){
-  var el=e.target;if(!target(el))return;
-  var v=el.value;if(el.__skip===v)return;
+  var el=e.target;if(!target(el)||!el.__fxDirty)return;
+  el.__fxDirty=false;var v=el.value;if(el.__skip===v)return;
   var f=fixText(v);if(f===v)return;
   var n=count(v,f);
   el.value=f;
@@ -1149,6 +1160,66 @@ document.addEventListener("focusout",function(e){
   el.parentNode.appendChild(note);el.__note=note;
 },true);
 window.__fixText=fixText;
+
+// The saved-quote action only touches prose and always previews the exact replacements.
+function safePieces(text,known){
+  var changes=[],p=[];
+  function push(v,after){p.push([v,after]);if(v!==after)changes.push([v,after])}
+  var escRx=function(v){return v.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")};
+  var names=known.filter(Boolean).map(function(n){return String(n).trim()}).filter(Boolean).sort(function(a,b){return b.length-a.length}).map(escRx);
+  var protect=names.length?new RegExp("(?<![\\p{L}\\p{N}])(?:"+names.join("|")+")(?![\\p{L}\\p{N}])","gu"):null;
+  function scan(v){
+    var last=0;
+    for(var m of v.matchAll(/(?<![\p{L}\p{N}_-])(?:علي[ \t]+الجودة|تصنيع[ \t]+و[ \t]+توريد)(?![\p{L}\p{N}_-])|[^\s]+/gu)){
+      var w=m[0];push(v.slice(last,m.index),v.slice(last,m.index));last=m.index+w.length;
+      var f=w;
+      if(/^علي[ \t]+الجودة$/.test(w))f=w.replace(/^علي/,"عالي");
+      else if(/^تصنيع[ \t]+و[ \t]+توريد$/.test(w))f=w.replace(/و[ \t]+توريد/,"وتوريد");
+      else if(!/[A-Za-z\p{N}_/@#:+{}-]/u.test(w)&&!/^(?:و)?اشراف[،؛.!؟]?$/.test(w))f=fixWord(w);
+      push(w,f);
+    }
+    push(v.slice(last),v.slice(last));
+  }
+  var at=0;
+  if(protect)for(var m of text.matchAll(protect)){scan(text.slice(at,m.index));push(m[0],m[0]);at=m.index+m[0].length}
+  scan(text.slice(at));
+  return {next:p.map(function(x){return x[1]}).join(""),count:changes.length,pieces:p};
+}
+window.__quoteLanguage=function(id){
+  var record=quotes[id];if(!record)return;var d=record.data;
+  var known=[d.to,d.reqName,d.reqNo,d.no,d.client,d.palace,d.pay];
+  clients.forEach(function(c){known.push(c.name,c.contact)});
+  var list=[];
+  function field(o,k,label){
+    if(typeof o[k]!=="string"||!o[k])return;var before=o[k],r=safePieces(before,known);
+    if(r.count)list.push({o:o,k:k,label:label,before:before,next:r.next,count:r.count,pieces:r.pieces});
+  }
+  field(d,"intro","نص المخاطبة");
+  d.items.forEach(function(it,i){field(it,"d","وصف البند "+(i+1));field(it,"n","ملاحظة البند "+(i+1))});
+  d.terms.forEach(function(t,i){field(d.terms,i,"الشرط "+(i+1))});
+  if(!list.length){toast("لا توجد تصحيحات لغوية مقترحة");return}
+  function rowText(r,after){return r.pieces.map(function(p){var q=esc(p[after?1:0]);return p[0]===p[1]?q:after?"<mark>"+q+"</mark>":"<del>"+q+"</del>"}).join("")}
+  var m=modal('<h3 id="lgTitle">مراجعة التصحيح اللغوي</h3><p class="note">راجع النص. أزل العلامة عن أي حقل لا تريد تعديله.</p><ul class="lg-rows">'+list.map(function(r,i){return '<li><label><input type="checkbox" data-lg="'+i+'" checked><span><b>'+esc(r.label)+'</b><small>قبل: '+rowText(r,false)+'</small><small>بعد: '+rowText(r,true)+'</small></span></label></li>'}).join("")+'</ul><div class="row"><button type="button" class="btn" id="lgApply">تطبيق التصحيحات</button><button type="button" class="btn ghost" id="lgCancel">إلغاء</button></div>');
+  m.setAttribute("role","dialog");m.setAttribute("aria-modal","true");m.setAttribute("aria-labelledby","lgTitle");
+  function close(){m.remove();var b=$("bLang");if(b)b.focus({preventScroll:true})}
+  function refresh(){
+    if(curId===id&&$("bLang")){var intro=$("fIntro");if(intro){intro.value=d.intro||"";grow(intro)}drawItems();drawTerms();if(edTab==="prev")drawPrev()}
+    d.updatedAt=new Date().toISOString();record.savedAt=Date.now();touch();flush();
+  }
+  function active(r){return quotes[id]===record&&(r.o===d||r.o===d.terms||d.items.indexOf(r.o)>=0)}
+  $("lgCancel").onclick=close;$("lgCancel").focus({preventScroll:true});m.onkeydown=function(e){if(e.key==="Escape"){e.preventDefault();close()}};
+  $("lgApply").onclick=function(){
+    var picked=[].slice.call(m.querySelectorAll("[data-lg]:checked")).map(function(e){return list[+e.dataset.lg]}).filter(function(r){return active(r)&&r.o[r.k]===r.before});
+    close();if(!picked.length){toast("لم يُعدّل أي نص");return}
+    picked.forEach(function(r){r.o[r.k]=r.next});refresh();
+    var count=picked.reduce(function(n,r){return n+r.count},0);
+    toast("تم تصحيح "+count+" "+(count>=3&&count<=10?"كلمات":"كلمة"),{ms:14000,undo:function(){
+      var undone=0;picked.forEach(function(r){if(active(r)&&r.o[r.k]===r.next){r.o[r.k]=r.before;undone++}});
+      if(undone){refresh();toast("تم التراجع عن التصحيحات")}else toast("لم يُعدّل النص، لأنه تغيّر بعد التصحيح");
+    }});
+  };
+};
+})();
 })();
 </script>
 </body>
