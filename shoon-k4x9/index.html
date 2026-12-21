@@ -115,6 +115,9 @@ h2.pt{font-size:19px;color:var(--navy);margin:2px 0 12px}
 .lg-rows small{display:block;color:#53677c;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45;margin:3px 0}
 .lg-rows mark{background:#eef6ee;color:#205442;padding:0 2px}
 .lg-rows del{background:#fff0ec;color:#814034;padding:0 2px}
+.lg-rows .lg-style{background:#eaf0fb;color:#213f74}
+.lg-kind{display:inline-block;border-radius:999px;font-size:10px;font-weight:700;padding:1px 6px;margin-inline-start:4px;line-height:1.6;color:#205442;background:#eef6ee}
+.lg-rows del.lg-style{text-decoration:line-through}
 .toast button{background:#fff;color:#205442;border:0;border-radius:8px;padding:3px 10px;font-size:13px}
 .warn{background:#FFF6E0;border:1px solid #E8C96B;color:#7a5a00;border-radius:10px;padding:8px 11px;font-size:13px;margin-bottom:8px}
 .note{font-size:12px;color:var(--mut);line-height:1.7;margin-top:6px}
@@ -686,7 +689,7 @@ function vEdit(id){
   var h='<div class="wrap"><div class="row" style="margin-bottom:6px"><a href="#/quotes" class="btn ghost sm">→ العروض</a><h2 class="pt" style="margin:0;flex:1;text-align:center">عرض <span class="ltr" id="hNo">'+esc(S.no)+'</span></h2><span id="hBadge">'+badge(S)+'</span></div>'+
   '<div class="tabs"><button data-t="edit" class="on">تحرير</button><button data-t="prev">معاينة PDF</button></div>'+
   '<div id="tEdit">'+
-  '<div class="lg-tools"><button type="button" class="btn ghost sm" id="bLang">تصحيح لغوي</button><span class="note">راجع تصحيحات نص هذا العرض قبل حفظها.</span></div>'+
+  '<div class="lg-tools"><button type="button" class="btn ghost sm" id="bLang">تصحيح لغوي</button><span class="note">راجع التصحيح اللغوي وتحسين الصياغة قبل الحفظ.</span></div>'+
   '<div class="card"><h3>بيانات العرض</h3><div class="grid">'+
   '<div class="fld"><label>التاريخ</label><input type="date" id="fDate" value="'+S.date+'"></div>'+
   '<div class="fld" id="wNo"><label>رقم العرض</label><input id="fNo" inputmode="numeric" value="'+esc(S.no)+'"></div>'+
@@ -1162,44 +1165,62 @@ document.addEventListener("focusout",function(e){
 window.__fixText=fixText;
 
 // The saved-quote action only touches prose and always previews the exact replacements.
-function safePieces(text,known){
-  var changes=[],p=[];
-  function push(v,after){p.push([v,after]);if(v!==after)changes.push([v,after])}
+var quoteWording=[
+  {fields:["intro"],pat:"يسعدنا أن نرفق لكم عرضنا التالي",to:"يسرّنا إرفاق عرضنا التالي"},
+  {fields:["intro"],pat:"يسرنا أن نرفق لكم عرض السعر التالي",to:"يسرّنا إرفاق عرض السعر التالي"},
+  {fields:["intro","note","term"],pat:"نفيدكم (?:علماً|علمًا) بأن",to:"نفيدكم بأن"},
+  {fields:["desc","note"],pat:"مطابق للمواصفات المطلوبة ومطابق للعينة القديمة",to:"مطابق للمواصفات المطلوبة وللعينة القديمة"},
+  {fields:["desc","note"],pat:"(و?)يشمل العمل إزالة",to:"$1يشمل نطاق العمل إزالة"},
+  {fields:["desc","note"],pat:"بشكل كامل قبل التركيب",to:"بالكامل قبل التركيب"},
+  {fields:["desc","note"],pat:"وفقاً لما هو موضح في",to:"وفقًا لما ورد في"},
+  {fields:["term"],pat:"خلال مدة(?=[ \\t]+[0-9٠-٩۰-۹]+[ \\t]+(?:يوم(?:ًا|اً|ا)?|أيام)(?![\\p{L}\\p{N}]))",to:"خلال"},
+  {fields:["term"],pat:"يشمل العرض التوريد والتركيب",to:"يتضمن العرض أعمال التوريد والتركيب"},
+  {fields:["term"],pat:"يتم احتساب مدة التوريد بدءًا من تاريخ استلام التعميد",to:"تُحتسب مدة التوريد من تاريخ استلام التعميد"}
+];
+var quoteSpell=[
+  {pat:"علي[ \\t]+الجودة",to:"عالي الجودة"},
+  {pat:"تصنيع[ \\t]+و[ \\t]+توريد",to:"تصنيع وتوريد"}
+];
+function safePieces(text,known,field){
+  var p=[],counts={spell:0,style:0};
+  function push(v,after,kind){p.push([v,after,kind]);if(v!==after)counts[kind]++}
   var escRx=function(v){return v.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")};
   var names=known.filter(Boolean).map(function(n){return String(n).trim()}).filter(Boolean).sort(function(a,b){return b.length-a.length}).map(escRx);
   var protect=names.length?new RegExp("(?<![\\p{L}\\p{N}])(?:"+names.join("|")+")(?![\\p{L}\\p{N}])","gu"):null;
+  var left="(?<![\\p{L}\\p{N}_/@#:+{}-])",right="(?![\\p{L}\\p{N}_/@#:+{}-])";
+  var rules=quoteSpell.map(function(r){return {pat:r.pat,to:r.to,kind:"spell"}}).concat(quoteWording.filter(function(r){return r.fields.includes(field)}).map(function(r){return {pat:r.pat,to:r.to,kind:"style"}}));
+  var pats=rules.map(function(r,i){return "(?<r"+i+">"+r.pat+")"}).join("|");
   function scan(v){
     var last=0;
-    for(var m of v.matchAll(/(?<![\p{L}\p{N}_-])(?:علي[ \t]+الجودة|تصنيع[ \t]+و[ \t]+توريد)(?![\p{L}\p{N}_-])|[^\s]+/gu)){
+    for(var m of v.matchAll(new RegExp(left+"(?:"+pats+")"+right+"|[^\\s]+","gu"))){
       var w=m[0];push(v.slice(last,m.index),v.slice(last,m.index));last=m.index+w.length;
-      var f=w;
-      if(/^علي[ \t]+الجودة$/.test(w))f=w.replace(/^علي/,"عالي");
-      else if(/^تصنيع[ \t]+و[ \t]+توريد$/.test(w))f=w.replace(/و[ \t]+توريد/,"وتوريد");
-      else if(!/[A-Za-z\p{N}_/@#:+{}-]/u.test(w)&&!/^(?:و)?اشراف[،؛.!؟]?$/.test(w))f=fixWord(w);
-      push(w,f);
+      var i=rules.findIndex(function(r,j){return m.groups["r"+j]!==undefined});
+      if(i>=0){var r=rules[i];push(w,r.to.includes("$1")?r.to.replace("$1",w.charAt(0)==="و"?"و":""):r.to,r.kind)}
+      else {var fixed=w;if(!/[A-Za-z\p{N}_/@#:+{}-]/u.test(w)&&!/^(?:و)?اشراف[،؛.!؟]?$/.test(w))fixed=fixWord(w);push(w,fixed,"spell")}
     }
     push(v.slice(last),v.slice(last));
   }
   var at=0;
   if(protect)for(var m of text.matchAll(protect)){scan(text.slice(at,m.index));push(m[0],m[0]);at=m.index+m[0].length}
   scan(text.slice(at));
-  return {next:p.map(function(x){return x[1]}).join(""),count:changes.length,pieces:p};
+  return {next:p.map(function(x){return x[1]}).join(""),counts:counts,pieces:p};
 }
 window.__quoteLanguage=function(id){
   var record=quotes[id];if(!record)return;var d=record.data;
   var known=[d.to,d.reqName,d.reqNo,d.no,d.client,d.palace,d.pay];
   clients.forEach(function(c){known.push(c.name,c.contact)});
   var list=[];
-  function field(o,k,label){
-    if(typeof o[k]!=="string"||!o[k])return;var before=o[k],r=safePieces(before,known);
-    if(r.count)list.push({o:o,k:k,label:label,before:before,next:r.next,count:r.count,pieces:r.pieces});
+  function field(o,k,label,kind){
+    if(typeof o[k]!=="string"||!o[k])return;var before=o[k],r=safePieces(before,known,kind);
+    if(r.counts.spell||r.counts.style)list.push({o:o,k:k,label:label,before:before,next:r.next,counts:r.counts,pieces:r.pieces});
   }
-  field(d,"intro","نص المخاطبة");
-  d.items.forEach(function(it,i){field(it,"d","وصف البند "+(i+1));field(it,"n","ملاحظة البند "+(i+1))});
-  d.terms.forEach(function(t,i){field(d.terms,i,"الشرط "+(i+1))});
-  if(!list.length){toast("لا توجد تصحيحات لغوية مقترحة");return}
-  function rowText(r,after){return r.pieces.map(function(p){var q=esc(p[after?1:0]);return p[0]===p[1]?q:after?"<mark>"+q+"</mark>":"<del>"+q+"</del>"}).join("")}
-  var m=modal('<h3 id="lgTitle">مراجعة التصحيح اللغوي</h3><p class="note">راجع النص. أزل العلامة عن أي حقل لا تريد تعديله.</p><ul class="lg-rows">'+list.map(function(r,i){return '<li><label><input type="checkbox" data-lg="'+i+'" checked><span><b>'+esc(r.label)+'</b><small>قبل: '+rowText(r,false)+'</small><small>بعد: '+rowText(r,true)+'</small></span></label></li>'}).join("")+'</ul><div class="row"><button type="button" class="btn" id="lgApply">تطبيق التصحيحات</button><button type="button" class="btn ghost" id="lgCancel">إلغاء</button></div>');
+  field(d,"intro","نص المخاطبة","intro");
+  d.items.forEach(function(it,i){field(it,"d","وصف البند "+(i+1),"desc");field(it,"n","ملاحظة البند "+(i+1),"note")});
+  d.terms.forEach(function(t,i){field(d.terms,i,"الشرط "+(i+1),"term")});
+  if(!list.length){toast("لا توجد اقتراحات لغوية لهذا النص");return}
+  function rowText(r,after){return r.pieces.map(function(p){var q=esc(p[after?1:0]),kind=p[2]==="style"?"تحسين صياغة":"تصحيح خطأ",tag=after?"mark":"del";return p[0]===p[1]?q:"<"+tag+" class=\"lg-"+p[2]+"\" title=\""+kind+"\">"+q+"</"+tag+">"}).join("")}
+  function types(r){return (r.counts.spell?'<span class="lg-kind">تصحيح خطأ</span>':'')+(r.counts.style?'<span class="lg-kind lg-style">تحسين صياغة</span>':'')}
+  var m=modal('<h3 id="lgTitle">مراجعة اللغة والصياغة</h3><p class="note">راجع الاقتراحات. أزل العلامة عن أي حقل لا تريد تعديله.</p><ul class="lg-rows">'+list.map(function(r,i){return '<li><label><input type="checkbox" data-lg="'+i+'" checked><span><b>'+esc(r.label)+'</b>'+types(r)+'<small>قبل: '+rowText(r,false)+'</small><small>بعد: '+rowText(r,true)+'</small></span></label></li>'}).join("")+'</ul><div class="row"><button type="button" class="btn" id="lgApply">تطبيق الاقتراحات</button><button type="button" class="btn ghost" id="lgCancel">إلغاء</button></div>');
   m.setAttribute("role","dialog");m.setAttribute("aria-modal","true");m.setAttribute("aria-labelledby","lgTitle");
   function close(){m.remove();var b=$("bLang");if(b)b.focus({preventScroll:true})}
   function refresh(){
@@ -1212,10 +1233,11 @@ window.__quoteLanguage=function(id){
     var picked=[].slice.call(m.querySelectorAll("[data-lg]:checked")).map(function(e){return list[+e.dataset.lg]}).filter(function(r){return active(r)&&r.o[r.k]===r.before});
     close();if(!picked.length){toast("لم يُعدّل أي نص");return}
     picked.forEach(function(r){r.o[r.k]=r.next});refresh();
-    var count=picked.reduce(function(n,r){return n+r.count},0);
-    toast("تم تصحيح "+count+" "+(count>=3&&count<=10?"كلمات":"كلمة"),{ms:14000,undo:function(){
+    var n=picked.reduce(function(a,r){a.spell+=r.counts.spell;a.style+=r.counts.style;return a},{spell:0,style:0});
+    var summary=[n.spell?"تصحيح خطأ: "+n.spell:"",n.style?"تحسين صياغة: "+n.style:""].filter(Boolean).join(" · ");
+    toast("تم التطبيق: "+summary,{ms:14000,undo:function(){
       var undone=0;picked.forEach(function(r){if(active(r)&&r.o[r.k]===r.next){r.o[r.k]=r.before;undone++}});
-      if(undone){refresh();toast("تم التراجع عن التصحيحات")}else toast("لم يُعدّل النص، لأنه تغيّر بعد التصحيح");
+      if(undone){refresh();toast("تم التراجع عن التعديلات")}else toast("لم يُعدّل النص، لأنه تغيّر بعد التصحيح");
     }});
   };
 };
