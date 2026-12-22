@@ -1,7 +1,7 @@
 /* MIZAN service worker — v18 (simplified, anti-stuck)
    Network-first without timeouts or preload races; cached shell only
    as offline fallback. No forced reloads. Data (IndexedDB) untouched. */
-const CACHE = "mizan-v22-debt-pdf-2";
+const CACHE = "mizan-v22-debt-pdf-3";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE)

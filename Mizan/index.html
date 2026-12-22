@@ -144,6 +144,24 @@ label.field>span{display:block;font-size:13.5px;font-weight:700;margin-bottom:5p
 .debt-summary{margin-bottom:12px;padding:12px 14px}
 .debt-summary>summary{cursor:pointer;font-weight:800}
 .debt-summary>.seg{margin-top:10px}
+.debt-balances{padding:10px 12px;margin:0 0 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.debt-balances h3{margin:0 0 4px;font-size:15px}
+.debt-balances p{margin:0 0 7px;font-size:11px;color:var(--muted)}
+.debt-balances table{table-layout:fixed;width:100%}
+.debt-balances th,.debt-balances td{padding:6px 4px;font-size:13px;vertical-align:middle;white-space:normal;overflow-wrap:anywhere}
+.debt-balances td{font-variant-numeric:tabular-nums}
+.debt-balances .debt-cur{width:20%;white-space:nowrap}
+.debt-balances .debt-net{width:29%}
+.debt-balances .debt-net-label{display:block;font-size:11px;font-weight:700}
+.debt-balances [data-balance="receivable"] .debt-net-label{color:var(--green)}
+.debt-balances [data-balance="payable"] .debt-net-label{color:var(--red)}
+.debt-balances tbody tr:last-child>*{border-bottom:0}
+.report-sheet .debt-balances{background:#f7faf8;border-color:#dce6df}
+.report-sheet .debt-balances p{color:#5d6f66}
+.report-sheet .debt-balances th,.report-sheet .debt-balances td{padding:6px 4px;word-break:normal}
+.report-sheet .debt-balances [data-balance="receivable"] .debt-net-label{color:#0a3d2c}
+.report-sheet .debt-balances [data-balance="payable"] .debt-net-label{color:#80301f}
+@media screen and (max-width:360px){.debt-balances th,.debt-balances td,.report-sheet .debt-balances th,.report-sheet .debt-balances td{font-size:11px;padding:6px 3px}}
 .app-debt-ledger{display:grid;direction:rtl;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
 .app-debt-side{min-width:0}
 .app-debt-title{margin:0 0 8px;padding:8px;border-radius:8px;font-size:15px;background:var(--green-soft);color:var(--green)}
@@ -1341,6 +1359,31 @@ function visibleDebts(){
   return S.debts.filter(d=>(debtFilter==="all"||d.kind===debtFilter)&&(!q||(d.person||"").includes(q)))
     .sort((a,b)=>debtRemaining(S,b)-debtRemaining(S,a));
 }
+const DEBT_BALANCE_TITLE="رصيد الديون الظاهرة";
+const DEBT_BALANCE_NOTE="المبالغ المتبقية بعد السداد، لكل عملة على حدة.";
+const DEBT_BALANCE_HEADS=["العملة","دائن","مدين","الفرق (الصافي)"];
+function debtBalanceRows(state,list){
+  const currencies=new Map();
+  for(const debt of list){
+    if(debt.kind!=="receivable"&&debt.kind!=="payable")continue;
+    const code=debt.currency||"غير محددة";
+    if(!currencies.has(code))currencies.set(code,{code,receivable:0,payable:0});
+    currencies.get(code)[debt.kind]+=debtRemaining(state,debt);
+  }
+  return [...currencies.values()].sort((a,b)=>a.code.localeCompare(b.code)).map(row=>{
+    const diff=row.receivable-row.payable;
+    return {...row,diff,side:diff>0?"receivable":diff<0?"payable":"even",label:diff>0?"دائن":diff<0?"مدين":"متوازن"};
+  });
+}
+function debtBalanceHTML(rows){
+  if(!rows.length)return "";
+  return '<section class="debt-balances"><h3>'+DEBT_BALANCE_TITLE+'</h3><p>'+DEBT_BALANCE_NOTE+'</p>'+
+    '<table><thead><tr>'+DEBT_BALANCE_HEADS.map((v,i)=>'<th scope="col"'+(i===0?' class="debt-cur"':i===3?' class="debt-net"':'')+'>'+v+'</th>').join("")+
+    '</tr></thead><tbody>'+rows.map(r=>'<tr><th scope="row"><bdi>'+esc(r.code)+'</bdi></th>'+
+      '<td><bdi>'+fmtMoney(r.receivable)+'</bdi></td><td><bdi>'+fmtMoney(r.payable)+'</bdi></td>'+
+      '<td data-balance="'+r.side+'"><strong><bdi>'+fmtMoney(Math.abs(r.diff))+'</bdi></strong><span class="debt-net-label">'+r.label+'</span></td></tr>').join("")+
+    '</tbody></table></section>';
+}
 function viewDebts(){
   const today=todayISO(),sum=debtDailySummary(S,debtPeriod,today),list=visibleDebts();
   const seg='<div class="seg" style="margin-bottom:12px">'+
@@ -1369,6 +1412,7 @@ function viewDebts(){
     (sum.dueToday.length?'<p class="small">🟠 مستحق اليوم: '+sum.dueToday.map(d=>esc(d.person)+" ("+esc(fmtMoney(debtRemaining(S,d),d.currency))+")").join("، ")+"</p>":"")+
     "</details>"+
     '<div class="toolbar"><input id="debtSearch" type="search" placeholder="ابحث باسم الشخص…" value="'+esc(debtSearch)+'" style="flex:1;min-width:200px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text)"></div>';
+  html+=debtBalanceHTML(debtBalanceRows(S,list));
   html+='<div class="app-debt-ledger">'+DEBT_SIDES.map(([kind,label])=>{
     const rows=list.filter(d=>d.kind===kind);
     return '<section class="app-debt-side" data-debt-side="'+kind+'"><h3 class="app-debt-title">'+esc(label)+'</h3>'+
@@ -1417,9 +1461,9 @@ function openDebtReport(){
       remaining:fmtMoney(debtRemaining(S,d),d.currency),due:d.dueDate||""
     }))
   }));
-  const empty="لا توجد ديون مطابقة";
+  const empty="لا توجد ديون مطابقة",balances=debtBalanceRows(S,list);
   const html='<div class="report-head"><h1>MIZAN | ميزان</h1><div class="meta">'+esc(subtitle)+'</div></div>'+
-    '<h2>'+esc(scope)+'</h2><p class="report-note">'+esc(note)+'</p><div class="debt-ledger">'+
+    '<h2>'+esc(scope)+'</h2><p class="report-note">'+esc(note)+'</p>'+debtBalanceHTML(balances)+'<div class="debt-ledger">'+
     sides.map(side=>'<section class="debt-ledger-side"><h3 class="debt-ledger-title">'+esc(side.label)+'</h3>'+
       (side.rows.length?side.rows.map(row=>'<dl><dt>'+esc(row.name)+'</dt><dd>'+esc(row.status)+
         '</dd><dd class="debt-ledger-balance">المتبقي: <bdi>'+esc(row.remaining)+'</bdi></dd>'+
@@ -1428,6 +1472,10 @@ function openDebtReport(){
         '<p class="report-empty">'+esc(empty)+'</p>')+'</section>').join("")+'</div>';
   openReportPreview(html,null,()=>({title,blocks:[
     {type:"head",subtitle},{type:"h2",text:scope},{type:"note",text:note},
+    {type:"h2",text:DEBT_BALANCE_TITLE},{type:"note",text:DEBT_BALANCE_NOTE},
+    {type:"table",heads:DEBT_BALANCE_HEADS,widths:[0.85,1,1,1.42],rows:balances.map(r=>[
+      r.code,fmtMoney(r.receivable),fmtMoney(r.payable),fmtMoney(Math.abs(r.diff))+" "+r.label
+    ])},
     {type:"debt-ledger",sides,empty}
   ]}),"ديون-ميزان-"+date,title,{pdfOnly:true});
 }
