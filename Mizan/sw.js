@@ -1,11 +1,11 @@
 /* MIZAN service worker — v18 (simplified, anti-stuck)
    Network-first without timeouts or preload races; cached shell only
    as offline fallback. No forced reloads. Data (IndexedDB) untouched. */
-const CACHE = "mizan-v22-debt-pdf-3";
-const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png"];
+const CACHE = "mizan-v22-current-ledger-1";
+const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./current-ledger.js", "./current-xlsx.js", "./current-ui.js"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE)
-    .then((c) => Promise.allSettled(ASSETS.map((u) => c.add(new Request(u, {cache:"reload"})))))
+    .then((c) => c.addAll(ASSETS.map((u) => new Request(u, {cache:"reload"}))))
     .then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (e) => {
@@ -25,7 +25,7 @@ self.addEventListener("fetch", (e) => {
       return res;
     } catch (err) {
       const hit = await cache.match(e.request, {ignoreSearch:true}) ||
-                  await cache.match("./index.html") || await cache.match("./");
+                  (e.request.mode === "navigate" && (await cache.match("./index.html") || await cache.match("./")));
       if (hit) return hit;
       throw err;
     }
