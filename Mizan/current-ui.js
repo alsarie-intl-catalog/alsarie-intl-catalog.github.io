@@ -140,13 +140,13 @@ window.MizanLedgerUI=(()=>{
     const rows=s.rows.map(r=>L.cells(a,r));return {title,stat,period,rows};
   }
   function pdf(a,s){
-    const {title,stat,rows}=reportData(a,s);
-    const isolate=v=>'\u2066'+v+'\u2069';
-    const pdfStat=stat.map(([label,v])=>[label,v.replace(/\d{4}-\d{2}-\d{2}|-?\d+\.\d{2} [A-Z]{3}/g,isolate)]);
-    const model={title,blocks:[{type:'head',subtitle:'كشف الحساب الجاري'},{type:'h2',text:a.name},{type:'kv',rows:pdfStat},{type:'h2',text:'الحركات خلال الفترة'},
-      {type:'table',heads:HEAD,widths:[1.36,.70,1.33,2.30,.98,.98,1.08,1.10],dense:true,rows:rows.map(row=>row.map((v,i)=>v===null?'—':i>=4&&i<=6?isolate(L.exact(v)):i===0||i===1?isolate(String(v)):String(v)))}]};
-    const html='<div dir="rtl"><h1>'+esc(title)+'</h1><dl>'+stat.map(([l,v])=>'<div><dt>'+esc(l)+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>'+rowsHTML(a,s,false)+'</div>';
-    openReportPreview(html,'',()=>model,'ميزان-كشف-'+a.name,title,{pdfOnly:true});
+    const {title,period,rows}=reportData(a,s),R=window.MizanStatement;
+    const balance=v=>[L.exact(Math.abs(v)),L.direction(v)];
+    const data={name:a.name,period,currency:a.currency,stamp:R.issue(),
+      totals:[balance(s.closing),[L.exact(s.debit)],[L.exact(s.credit)],balance(s.opening),[L.exact(s.received)],[L.exact(s.supplies)]],
+      rows:rows.map(row=>row.map((v,i)=>v===null?'—':i>=4&&i<=6?L.exact(v):String(v)))};
+    R.preload().catch(()=>{});
+    openReportPreview(R.preview(data,esc),'',null,'ميزان-كشف-'+a.name,title,{pdfOnly:true,pdfRenderer:()=>R.pdf(data)});
   }
   function xlsx(a,s){
     const {title,period,rows}=reportData(a,s),amount=v=>v===null?null:{amount:L.exact(v)};
