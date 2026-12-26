@@ -253,6 +253,11 @@ label.field>span{display:block;font-size:13.5px;font-weight:700;margin-bottom:5p
 .ca-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.ca-filters label{flex:1;min-width:138px}.ca-filters input{display:block;width:100%}
 .ca-filters .toolbar{margin:0}.ca-table-wrap{overflow-x:auto}.ca-table{width:100%;border-collapse:collapse}.ca-table td,.ca-table th{padding:9px;vertical-align:top;text-align:start;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.ca-table th{color:var(--muted)}
 .ca-row-actions .btn{margin:2px;font-size:.84rem}.ca-types{list-style:none;padding:0}.ca-types li{display:flex;justify-content:space-between;gap:10px;padding:8px;border-bottom:1px solid var(--line)}
+.ca-delete-btn{color:#9b3028!important;border-color:#cf8f8a!important}html[data-theme="dark"] .ca-delete-btn{color:#ffb7ad!important}
+.ca-delete-preview{width:100%;min-width:0}.ca-delete-row{border:1px solid var(--line);padding:10px 12px;border-radius:10px;overflow-wrap:anywhere;margin:6px 0}.ca-delete-row bdi{white-space:nowrap}.ca-delete-balances{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:7px 0}.ca-delete-balances>div{border:1px solid var(--line);border-radius:10px;padding:9px;min-width:0}.ca-delete-balances>div:last-child{border-color:var(--green)}.ca-delete-balances strong{display:block;overflow-wrap:anywhere}.ca-delete-balances strong>span{display:block;font-size:13px}.ca-delete-balances bdi{min-width:0;white-space:normal}.ca-delete-warning{margin:8px 0 0;padding:8px 10px;border:1px solid var(--line);border-inline-start:3px solid #c16a33;border-radius:8px}
+#modalForm:has(.ca-delete-preview) #modalSubmit{background:#a73027;border-color:#a73027;color:#fff}#modalForm:has(.ca-delete-preview) #modalSubmit:disabled{opacity:.42;cursor:not-allowed}#modalForm:has(.ca-delete-preview) label.field:has(input[name="confirmed"]){display:flex;align-items:center;gap:7px;flex-direction:row-reverse;justify-content:flex-end;min-height:40px;margin-top:4px;margin-bottom:2px}#modalForm:has(.ca-delete-preview) label.field:has(input[name="confirmed"])>span{margin-bottom:0}#modalForm:has(.ca-delete-preview) input[name="confirmed"]{flex:none;width:18px!important;height:18px}
+.modal:has(.ca-delete-preview){display:flex;flex-direction:column;max-height:calc(100dvh - 32px);overflow:hidden}.modal:has(.ca-delete-preview) h3{margin-bottom:9px}#modalForm:has(.ca-delete-preview){display:flex;flex-direction:column;min-height:0}#modalForm:has(.ca-delete-preview) #modalBody{overflow:auto;overscroll-behavior:contain}#modalForm:has(.ca-delete-preview) .foot{margin-top:9px;flex-shrink:0}#modalForm:has(.ca-delete-preview) label.field:has(select[name="receipt"]){grid-column:1/-1}
+@media(max-width:560px){.modal:has(.ca-delete-preview){padding:14px 18px}.ca-delete-row{padding:8px 10px}.ca-delete-balances>div{padding:7px}}
 .ca-audit{padding:12px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.ca-audit .btn{white-space:normal;text-align:start;max-width:100%;overflow-wrap:anywhere}
 @media(max-width:750px){
   #view .ca-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -2458,6 +2463,7 @@ function fieldHTML(f){
 function openModal(title,fields,handler,submitLabel){
   $("#modalTitle").textContent=title;
   $("#modalSubmit").hidden=false;
+  $("#modalSubmit").disabled=false;
   $("#modalSubmit").textContent=submitLabel||"حفظ";
   $("#modalBody").innerHTML='<div class="form-grid">'+fields.map(fieldHTML).join("")+"</div>";
   modalHandler=handler;modalFields=fields;

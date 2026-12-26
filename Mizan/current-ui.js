@@ -48,7 +48,7 @@ window.MizanLedgerUI=(()=>{
   function rowsHTML(a,s,actions){
     return '<div class="ca-table-wrap" tabindex="0" aria-label="كشف الحركات"><table class="ca-table"><thead><tr>'+HEAD.map(x=>'<th scope="col">'+x+'</th>').join('')+(actions?'<th scope="col">إجراءات</th>':'')+'</tr></thead><tbody>'+
       (s.rows.length?s.rows.map(r=>{const row=L.cells(a,r);return '<tr>'+row.map((v,i)=>'<td data-label="'+HEAD[i]+'">'+(i>=4&&i<=6?(v===null?'—':val(v,a)):esc(v))+'</td>').join('')+
-        (actions?'<td class="ca-row-actions">'+button('تعديل','edit',r.id)+button('السجل والمرفقات','audit',r.id)+'</td>':'')+'</tr>';}).join(''):
+        (actions?'<td class="ca-row-actions">'+button('تعديل','edit',r.id)+button('السجل والمرفقات','audit',r.id)+'<button type="button" class="btn ghost ca-delete-btn" data-act="ca-delete" data-id="'+esc(r.id)+'">حذف الحركة</button></td>':'')+'</tr>';}).join(''):
         '<tr><td colspan="'+(actions?9:8)+'" class="muted">لا توجد حركات في هذه الفترة.</td></tr>')+'</tbody></table></div>';
   }
   function view(){
@@ -66,11 +66,11 @@ window.MizanLedgerUI=(()=>{
     const a=ctrl('caFrom'),b=ctrl('caTo');
     if(a)a.onchange=()=>{from=a.value;render();}; if(b)b.onchange=()=>{to=b.value;render();};
   }
-  function modal(title,fields,fn,label){
+  function modal(title,fields,fn,label,submitDisabled){
     let saving=false;
     openModal(title,fields,async data=>{
       if(saving)return false;saving=true;const submit=ctrl('modalSubmit');submit.disabled=true;
-      try{await fn(data);closeModal();render();}finally{submit.disabled=false;saving=false;}
+      try{await fn(data);closeModal();render();}finally{submit.disabled=submitDisabled?submitDisabled():false;saving=false;}
       return false;
     },label);
     ctrl('modalSubmit').hidden=false;
@@ -123,6 +123,35 @@ window.MizanLedgerUI=(()=>{
       if((from&&data.date<from)||(to&&data.date>to)){from='';to='';}
       toast(m?'تم التعديل وحفظ النسخة السابقة':'تم حفظ الحركة وتحديث الرصيد');
     });
+  }
+  function deletion(id){
+    const a=account(),m=a?.moves.find(m=>m.id===id);if(!m)return;
+    const expected=L.deletionSnapshot(a),r=L.current(m);
+    const receipts=r.side==='debit'?a.moves.filter(x=>x!==m&&L.current(x).typeId==='cash-in').sort((x,y)=>L.current(y).date.localeCompare(L.current(x).date)||y.number-x.number):[];
+    const row=x=>{const t=L.current(x);return '<div class="ca-delete-row"><strong><bdi>#'+x.number+'</bdi> '+esc(t.description)+'</strong><div class="small muted"><bdi>'+esc(t.date)+'</bdi> · '+esc(t.label)+' · '+val(t.amount,a)+'</div></div>';};
+    const fields=[field('summary','','html',{value:'<div class="ca-delete-preview"><p class="small muted">الحساب: <strong>'+esc(a.name)+'</strong></p>'+row(m)+'</div>'})];
+    if(receipts.length)fields.push(field('receipt','حركة استلام نقدي تُحذف أيضاً (اختياري)','select',{value:'',options:[{value:'',label:'حذف الحركة الأولى فقط'},...receipts.map(x=>{const t=L.current(x);return {value:x.id,label:'#'+x.number+' | '+t.date+' | '+L.exact(t.amount)+' '+a.currency+' | '+t.description};})],hint:'اختر الاستلام فقط لو يخص هذه الحركة وتريد حذفه من السجل أيضاً.'}));
+    fields.push(field('impact','','html',{value:'<div id="caDeleteImpact" class="ca-delete-preview" aria-live="polite"></div>'}),field('confirmed','أؤكد حذف الحركات المحددة نهائياً','checkbox',{value:false}));
+    let lastSelection='',valid=false;
+    modal('حذف الحركة من السجل',fields,async d=>{
+      if(!d.confirmed||!valid||String(d.receipt||'')!==lastSelection)throw Error('راجع الحركات والرصيد ثم أكّد الحذف.');
+      let n;
+      try{n=await change(b=>L.removeMovements(b,a.id,id,lastSelection,expected));}
+      catch(err){valid=false;confirm.checked=false;confirm.disabled=true;throw err;}
+      toast(n===1?'تم حذف الحركة وإعادة احتساب الرصيد':'تم حذف الحركتين وإعادة احتساب الرصيد');
+    },'حذف نهائياً',()=>!valid||!confirm.checked);
+    const form=ctrl('modalForm'),select=form.elements.receipt,confirm=form.elements.confirmed,submit=ctrl('modalSubmit'),impact=ctrl('caDeleteImpact');
+    const update=()=>{
+      lastSelection=select?.value||'';confirm.checked=false;submit.disabled=true;
+      try{
+        const plan=L.removalPreview(a,id,lastSelection);valid=true;confirm.disabled=false;
+        const joined=plan.chosen.length===2, files=new Set(plan.chosen.flatMap(x=>x.revisions.flatMap(rev=>rev.attachments.map(f=>f.id)))).size;
+        impact.innerHTML=(joined?row(plan.chosen[1]):'')+'<div class="ca-delete-balances"><div><span class="small muted">الرصيد قبل الحذف</span><strong>'+bal(plan.before,a)+'</strong></div><div><span class="small muted">الرصيد بعد الحذف</span><strong>'+bal(plan.after,a)+'</strong></div></div><p class="small muted">هذا رصيد الحساب بالكامل، وليس رصيد الفترة المختارة.</p><p class="ca-delete-warning small">'+(joined?'ستُحذف الحركتان المحددتان.':'ستُحذف حركة واحدة فقط. لا يُحذف أي استلام نقدي تلقائياً.')+(files?' تشمل الحركات المحددة '+files+' من المرفقات.':'')+' يُحذف معها سجل التعديلات من هذا الجهاز. النسخ الاحتياطية السابقة لا تتغيّر.</p>';
+      }catch(e){valid=false;confirm.disabled=true;impact.textContent=e.message||'تعذّر حساب الأثر. لم يُحذف شيء.';}
+    };
+    if(select)select.onchange=update;
+    confirm.onchange=()=>{submit.disabled=!confirm.checked||!valid;};
+    update();
   }
   function audit(id){
     const a=account(),m=a.moves.find(x=>x.id===id);if(!m)return;
@@ -194,7 +223,7 @@ window.MizanLedgerUI=(()=>{
   }
   async function action(act,id){
     switch(act){
-      case 'home':return go(null);case 'open':return go(id);case 'new':return newAccount();case 'types':return types();case 'post':return movement();case 'edit':return movement(id);case 'audit':return audit(id);
+      case 'home':return go(null);case 'open':return go(id);case 'new':return newAccount();case 'types':return types();case 'post':return movement();case 'edit':return movement(id);case 'audit':return audit(id);case 'delete':return deletion(id);
       case 'clear':from='';to='';return render();case 'backup-menu':return backupMenu();
       case 'pdf':return pdf(account(),L.statement(account(),from,to));case 'xlsx':return xlsx(account(),L.statement(account(),from,to));
     }

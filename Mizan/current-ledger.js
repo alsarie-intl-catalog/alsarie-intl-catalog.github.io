@@ -66,6 +66,7 @@
       if(r.ref&&key(r.ref)===key(q.ref))fail('رقم المستند أو المرجع مستخدم في حركة أخرى.');
       if(sameCore(r,q)&&!(r.ref&&q.ref&&key(r.ref)!==key(q.ref)))fail('توجد حركة مطابقة. راجع الكشف؛ إذا كان المستندان مختلفين أضف مرجعاً فريداً لكل حركة.');
     }
+    if(!m&&(!Number.isSafeInteger(a.next)||a.next<1||a.next>=Number.MAX_SAFE_INTEGER))fail('بلغ رقم الحركة الحد المدعوم.');
     const candidate=m?{...m,revisions:[...m.revisions,r]}:{id,number:a.next,revisions:[r]};
     statement({...a,moves:m?a.moves.map(x=>x===m?candidate:x):[...a.moves,candidate]});
     if(m)m.revisions.push(r);else{a.moves.push(candidate);a.next++}return m||candidate;
@@ -100,6 +101,31 @@
       (r.attachments.length?' | مرفقات: '+r.attachments.length:'')+(r.edits?' | تعديلات: '+r.edits:''),
       r.side==='debit'?r.amount:null,r.side==='credit'?r.amount:null,r.balance,direction(r.balance)];
   }
+  function deletionSnapshot(a){
+    return JSON.stringify(a);
+  }
+  function removalPreview(a,moveId,receiptId=''){
+    const main=a?.moves.find(m=>m.id===moveId);
+    if(!main)fail('الحركة غير موجودة. لم يُحذف شيء.');
+    const chosen=[main];
+    if(receiptId){
+      const receipt=a.moves.find(m=>m.id===receiptId);
+      if(!receipt||receipt===main||current(main).side!=='debit'||current(receipt).typeId!=='cash-in'||current(receipt).side!=='credit')
+        fail('اختر حركة استلام نقدي من نفس الحساب. لم يُحذف شيء.');
+      chosen.push(receipt);
+    }
+    const ids=new Set(chosen.map(m=>m.id)), remaining=a.moves.filter(m=>!ids.has(m.id));
+    return {before:statement(a).closing,after:statement({...a,moves:remaining}).closing,chosen,remaining};
+  }
+  function removeMovements(book,accountId,moveId,receiptId,expected){
+    const a=book.accounts.find(a=>a.id===accountId);
+    if(!a||typeof expected!=='string'||deletionSnapshot(a)!==expected)
+      fail('تغيّر الحساب بعد المعاينة. أغلق النافذة وافتح الحذف مرة أخرى. لم يُحذف شيء.');
+    const plan=removalPreview(a,moveId,receiptId);
+    // Preserve the sequence high-water mark and all other movement numbers.
+    a.moves=plan.remaining;
+    return plan.chosen.length;
+  }
   function validateBackup(book){
     const bad=()=>fail('سجل الحسابات الجارية في النسخة ناقص أو غير صالح.');
     const list=v=>Array.isArray(v)?v:bad();
@@ -122,8 +148,9 @@
       const currency=text(a.currency,3);if(!/^[A-Z]{3}$/.test(currency))bad();
       const name=text(a.name,100);if(!key(name))bad();unique(accNames,key(name)+':'+currency);
       const opened=date(a.opened),opening=int(a.opening,-Number.MAX_SAFE_INTEGER), moveIds=new Set();
-      const moves=list(a.moves).map((m,i)=>{
-        const number=m.number;if(number!==i+1)bad();
+      let prevNumber=0;
+      const moves=list(a.moves).map(m=>{
+        const number=int(m.number,1);if(number<=prevNumber)bad();prevNumber=number;
         const revisions=list(m.revisions).map((r,j)=>{
           const typeId=id(r.typeId),t=types.find(t=>t.id===typeId);if(!t||t.side!==r.side||t.group!==r.group||t.label!==r.label)bad();
           const day=date(r.date),description=text(r.description,240),reason=text(r.reason,240);
@@ -135,10 +162,10 @@
         });
         if(!revisions.length)bad();return {id:unique(moveIds,id(m.id)),number,revisions};
       });
-      if(a.next!==moves.length+1)bad();
-      return {id:unique(accIds,id(a.id)),name,currency,phone:text(a.phone,40),description:text(a.description,240),opened,createdAt:stamp(a.createdAt),opening,next:a.next,moves};
+      const next=int(a.next,1);if(next<=prevNumber)bad();
+      return {id:unique(accIds,id(a.id)),name,currency,phone:text(a.phone,40),description:text(a.description,240),opened,createdAt:stamp(a.createdAt),opening,next,moves};
     });
     const clean={version:1,accounts,types};dashboard(clean);return clean;
   }
-  return {empty,minor,exact,date,sideName,direction,createAccount,addType,current,post,statement,dashboard,cells,validateBackup};
+  return {empty,minor,exact,date,sideName,direction,createAccount,addType,current,post,statement,dashboard,cells,validateBackup,deletionSnapshot,removalPreview,removeMovements};
 });
